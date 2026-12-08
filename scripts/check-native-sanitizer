@@ -1,0 +1,39 @@
+#!/bin/sh
+# Run after c:sanitize on Linux/GCC, using its actual generated compiler flags.
+set -eu
+
+platform=$(bundle exec ruby -e 'print RUBY_PLATFORM')
+version=$(bundle exec ruby -e 'print RUBY_VERSION')
+build="tmp/$platform/baz/$version"
+fixture=$(mktemp -d)
+trap 'rm -rf "$fixture"' EXIT HUP INT TERM
+
+cat > "$fixture/overflow.cpp" <<'CPP'
+#include <climits>
+int main() {
+  volatile int value = INT_MAX;
+  volatile int result = value + 1;
+  (void)result;
+  return 0;
+}
+CPP
+
+cat > "$fixture/probe.mk" <<'MAKE'
+.PHONY: check-sanitizer
+check-sanitizer:
+	$(CXX) $(CXXFLAGS) $(LDFLAGS) "$(FIXTURE)/overflow.cpp" -o "$(FIXTURE)/fatal"
+	$(CXX) $(filter-out -fno-sanitize-recover=undefined,$(CXXFLAGS)) $(LDFLAGS) "$(FIXTURE)/overflow.cpp" -o "$(FIXTURE)/recoverable"
+MAKE
+
+make -C "$build" -f Makefile -f "$fixture/probe.mk" "FIXTURE=$fixture" check-sanitizer
+export ASAN_OPTIONS=detect_leaks=0
+export UBSAN_OPTIONS=halt_on_error=0
+"$fixture/recoverable" > "$fixture/recoverable.log" 2>&1
+grep -q 'runtime error: signed integer overflow' "$fixture/recoverable.log"
+if "$fixture/fatal" > "$fixture/fatal.log" 2>&1; then
+  echo 'UBSan diagnostic did not fail the process' >&2
+  exit 1
+fi
+grep -q 'runtime error: signed integer overflow' "$fixture/fatal.log"
+cat "$fixture/fatal.log"
+echo 'Recoverable UB succeeds without the policy flag and fails with it'

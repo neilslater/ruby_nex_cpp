@@ -58,10 +58,31 @@ The native C++ quality checks are also available as Rake tasks:
 as errors. `c:coverage` runs the specs against a GCC-instrumented extension and
 writes HTML, Cobertura XML, and text reports under `coverage/cpp/`.
 `c:sanitize` runs the specs with GCC AddressSanitizer and
-UndefinedBehaviorSanitizer instrumentation. Coverage and sanitizer checks
+UndefinedBehaviorSanitizer instrumentation, with undefined-behavior findings
+terminating the process with a nonzero status. It preloads GCC's ASan runtime,
+disables leak detection, and disables SimpleCov. Coverage and sanitizer checks
 require Linux with a Ruby built using genuine GCC; coverage also requires
-`gcovr`. CI is their canonical environment, while `c:lint` is also supported
-locally on macOS.
+`gcovr`. The Linux/GCC Ruby 3.4 native-quality CI jobs are their canonical
+environment, while `c:lint` is also supported locally on macOS. Native coverage
+is report-only; it has no minimum threshold.
+
+Each native quality task removes the installed extension and the current Ruby's
+build directory and platform staging directory before rebuilding. A failed
+configuration or compilation therefore leaves no previous installed binary to
+load. Cleanup preserves other Ruby versions' build directories and unrelated
+files in `tmp`. These tasks share the installed binary and staging directory;
+run them sequentially within a checkout.
+
+After a special-mode check, explicitly rebuild and test release mode:
+
+    bundle exec rake c:release
+
+`c:release` uses the same scoped cleanup and restores Ruby's normal compiler
+flags. Ordinary incremental `bundle exec rake` reuses the configured mode;
+changing `BAZ_NATIVE_MODE` alone does not invalidate its Makefile. Native checks
+leave their selected mode in place so their reports and failures remain visible.
+`gem build` only packages sources: it neither restores the local extension nor
+tests installation of the resulting source gem.
 
 ## Contributing
 

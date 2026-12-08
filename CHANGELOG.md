@@ -4,6 +4,8 @@ Notable changes to this project will be documented in this file.
 
 ## Unreleased
 
+- Make UBSan findings fatal, remove stale installed extensions before native
+  quality rebuilds, and add `c:release` for an explicit clean release transition.
 - Use a stable hypotenuse calculation for vector magnitude to avoid unnecessary
   intermediate overflow and underflow. Infinity paired with NaN now yields
   positive infinity; NaN without infinity still yields NaN.

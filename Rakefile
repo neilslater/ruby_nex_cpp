@@ -15,7 +15,7 @@ RSpec::Core::RakeTask.new(:test) do |t|
 end
 
 gemspec = Gem::Specification.load('baz.gemspec')
-Rake::ExtensionTask.new do |ext|
+extension = Rake::ExtensionTask.new do |ext|
   ext.name = 'baz'
   ext.source_pattern = '*.cpp'
   ext.ext_dir = 'ext/baz'
@@ -26,7 +26,7 @@ end
 task default: %i[compile test]
 
 rebuild_and_test_native = lambda do |mode, test: true|
-  tasks = %w[clean compile]
+  tasks = %w[c:clean compile]
   tasks << 'test' if test
 
   sh(
@@ -43,6 +43,24 @@ end
 # Native build orchestration is kept together so every mode shares the same
 # compiler and clean-rebuild safeguards.
 namespace :c do
+  desc 'Remove the current native build, staging files, and installed extension'
+  task :clean do
+    # clobber also removes all of tmp, including other Ruby versions' builds.
+    paths = [
+      "#{extension.lib_dir}/#{extension.binary}",
+      "#{extension.tmp_dir}/#{extension.platform}/#{extension.name}/#{RUBY_VERSION}",
+      "#{extension.tmp_dir}/#{extension.platform}/stage"
+    ]
+    paths.each do |path|
+      FileUtils.rm_r(path) if File.exist?(path) || File.symlink?(path)
+    end
+  end
+
+  desc 'Rebuild in release mode and run the Ruby tests'
+  task :release do
+    rebuild_and_test_native.call('release')
+  end
+
   desc 'Compile the C++ extension with warnings treated as errors'
   task :lint do
     rebuild_and_test_native.call('lint', test: false)
