@@ -3,9 +3,15 @@
 set -eu
 
 checkout=$(pwd)
+# Keep access to checkout-local dependency installs when entering the fixture.
+bundle_path=$(bundle exec ruby -rbundler -e 'path = Bundler.settings.path; print File.expand_path(path.base_path, Bundler.root) unless path.use_system_gems?')
+if test -n "$bundle_path"; then
+  export BUNDLE_PATH="$bundle_path"
+fi
 fixture=$(mktemp -d)
 trap 'rm -rf "$fixture"' EXIT HUP INT TERM
 cp -R Rakefile Gemfile Gemfile.lock baz.gemspec lib ext spec "$fixture/"
+export BUNDLE_GEMFILE="$fixture/Gemfile"
 cd "$fixture"
 
 platform=$(bundle exec ruby -e 'print RUBY_PLATFORM')
