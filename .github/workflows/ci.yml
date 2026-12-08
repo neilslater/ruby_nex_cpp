@@ -77,6 +77,27 @@ jobs:
         run: ruby -rrbconfig -e 'puts RbConfig::CONFIG.fetch("CXX")'
       - name: Run native quality check
         run: bundle exec rake c:${{ matrix.check }}
+      - name: Verify sanitizer failure policy
+        if: matrix.check == 'sanitize'
+        run: sh scripts/check-native-sanitizer
+      - name: Verify native coverage sources
+        if: matrix.check == 'coverage'
+        run: |
+          for source in baz.cpp baz_module_ruby.cpp baz_vector_lib.cpp baz_vector_ruby.cpp; do
+            grep -F "$source" coverage/cpp/cobertura.xml > /dev/null
+          done
+      - name: Restore and verify release mode
+        run: |
+          bundle exec rake c:release
+          makefile="tmp/$(ruby -e 'print RUBY_PLATFORM')/baz/$(ruby -e 'print RUBY_VERSION')/Makefile"
+          if grep -E -- '-fsanitize|--coverage|-Werror|-O0' "$makefile"; then
+            echo 'Special-mode flags remain in the release Makefile' >&2
+            exit 1
+          fi
+          env -u LD_PRELOAD bundle exec ruby -Ilib -rbaz -e 'abort unless Baz::Vector.new(3, 4).magnitude == 5.0'
+      - name: Check isolated build failures and incremental edits
+        if: matrix.check == 'lint'
+        run: sh scripts/check-native-build
       - name: Add C++ coverage summary
         if: matrix.check == 'coverage' && always()
         run: |

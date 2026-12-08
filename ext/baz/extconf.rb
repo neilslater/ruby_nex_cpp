@@ -15,6 +15,7 @@ when 'coverage'
   $LDFLAGS << ' --coverage'
 when 'sanitize'
   $CXXFLAGS << ' -std=c++11 -O1 -g -fsanitize=address,undefined'
+  $CXXFLAGS << ' -fno-sanitize-recover=undefined'
   $CXXFLAGS << ' -fno-omit-frame-pointer'
   $LDFLAGS << ' -fsanitize=address,undefined'
 else

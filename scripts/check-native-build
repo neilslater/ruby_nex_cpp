@@ -1,0 +1,89 @@
+#!/bin/sh
+# Exercise build failures in a disposable checkout, never in the working tree.
+set -eu
+
+checkout=$(pwd)
+# Keep access to checkout-local dependency installs when entering the fixture.
+bundle_path=$(bundle exec ruby -rbundler -e 'path = Bundler.settings.path; print File.expand_path(path.base_path, Bundler.root) unless path.use_system_gems?')
+if test -n "$bundle_path"; then
+  export BUNDLE_PATH="$bundle_path"
+fi
+fixture=$(mktemp -d)
+trap 'rm -rf "$fixture"' EXIT HUP INT TERM
+cp -R Rakefile Gemfile Gemfile.lock baz.gemspec lib ext spec "$fixture/"
+export BUNDLE_GEMFILE="$fixture/Gemfile"
+cd "$fixture"
+
+platform=$(bundle exec ruby -e 'print RUBY_PLATFORM')
+version=$(bundle exec ruby -e 'print RUBY_VERSION')
+suffix=$(bundle exec ruby -rrbconfig -e 'print RbConfig::CONFIG.fetch("DLEXT")')
+build="tmp/$platform/baz/$version"
+binary="lib/baz/baz.$suffix"
+
+run_rake() {
+  if ! bundle exec rake "$@" > "$fixture/build.log" 2>&1; then
+    cat "$fixture/build.log"
+    exit 1
+  fi
+}
+
+expect_failure() {
+  if bundle exec rake "$@" > "$fixture/failure.log" 2>&1; then
+    echo "Expected task failure: $*" >&2
+    exit 1
+  fi
+}
+
+assert_unloadable() {
+  test ! -e "$binary"
+  if bundle exec ruby -Ilib -rbaz -e '' > "$fixture/load.log" 2>&1; then
+    echo 'Failed rebuild left a loadable extension' >&2
+    exit 1
+  fi
+  grep -q 'LoadError' "$fixture/load.log"
+}
+
+# Preserve other build versions, platforms, and unrelated temporary files.
+mkdir -p "tmp/$platform/baz/other-version" tmp/other-platform
+touch "tmp/$platform/baz/other-version/keep" tmp/other-platform/keep tmp/keep
+run_rake c:lint
+test -f "$binary"
+grep -q -- '-Werror' "$build/Makefile"
+run_rake
+grep -q -- '-Werror' "$build/Makefile"
+
+# Incremental source and header edits must still reach Make's dependencies.
+for source in baz_vector_lib.cpp baz_vector_lib.h; do
+  cp "ext/baz/$source" "$fixture/source.backup"
+  sleep 1
+  printf '\n#error intentional_incremental_failure\n' >> "ext/baz/$source"
+  expect_failure compile
+  grep -q 'intentional_incremental_failure' "$fixture/failure.log"
+  cp "$fixture/source.backup" "ext/baz/$source"
+  run_rake compile
+done
+
+cp ext/baz/extconf.rb "$fixture/extconf.backup"
+printf '\nabort "intentional_configuration_failure"\n' >> ext/baz/extconf.rb
+expect_failure c:lint
+grep -q 'intentional_configuration_failure' "$fixture/failure.log"
+assert_unloadable
+cp "$fixture/extconf.backup" ext/baz/extconf.rb
+run_rake c:lint
+
+printf '\n#error intentional_compilation_failure\n' >> ext/baz/baz_vector_lib.cpp
+expect_failure c:release
+grep -q 'intentional_compilation_failure' "$fixture/failure.log"
+assert_unloadable
+cp "$checkout/ext/baz/baz_vector_lib.cpp" ext/baz/baz_vector_lib.cpp
+run_rake c:release
+
+test -f "tmp/$platform/baz/other-version/keep"
+test -f tmp/other-platform/keep
+test -f tmp/keep
+
+# A rebuilt binary may remain after a spec failure, but the task must fail.
+printf '\nraise "intentional_spec_failure"\n' >> spec/spec_helper.rb
+expect_failure c:release
+grep -q 'intentional_spec_failure' "$fixture/failure.log"
+echo 'Native cleanup, failure propagation, and incremental rebuild checks passed'
