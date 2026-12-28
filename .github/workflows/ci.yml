@@ -24,6 +24,7 @@ jobs:
           - '3.3'
           - '3.4'
           - '4.0'
+          - '4.1'
     steps:
       - uses: actions/checkout@v6
       - uses: ruby/setup-ruby@v1
@@ -60,10 +61,14 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
+        ruby-version: ['3.4']
         check:
           - lint
           - coverage
           - sanitize
+        include:
+          - ruby-version: '4.1'
+            check: lint
     steps:
       - uses: actions/checkout@v6
       - name: Install C++ coverage tools
@@ -71,7 +76,7 @@ jobs:
         run: sudo apt-get update && sudo apt-get install -y gcovr
       - uses: ruby/setup-ruby@v1
         with:
-          ruby-version: '3.4'
+          ruby-version: ${{ matrix.ruby-version }}
           bundler-cache: true
       - name: Show configured C++ compiler
         run: ruby -rrbconfig -e 'puts RbConfig::CONFIG.fetch("CXX")'

@@ -30,8 +30,8 @@ Its purpose is to be a reference or starting point for other gems with both Ruby
 
 ## Supported Ruby versions
 
-Baz supports Ruby 3.3 and newer. CI tests Ruby 3.3, 3.4, and 4.0, covering all
-Ruby release series that have not reached official end of life. See Ruby's
+Baz supports Ruby 3.3 and newer. CI builds the extension and runs the specs on
+Ruby 3.3, 3.4, 4.0, and 4.1 on Linux and Windows. See Ruby's
 [maintenance schedule](https://www.ruby-lang.org/en/downloads/branches/) for
 the current status of each release series.
 
@@ -62,9 +62,9 @@ UndefinedBehaviorSanitizer instrumentation, with undefined-behavior findings
 terminating the process with a nonzero status. It preloads GCC's ASan runtime,
 disables leak detection, and disables SimpleCov. Coverage and sanitizer checks
 require Linux with a Ruby built using genuine GCC; coverage also requires
-`gcovr`. The Linux/GCC Ruby 3.4 native-quality CI jobs are their canonical
-environment, while `c:lint` is also supported locally on macOS. Native coverage
-is report-only; it has no minimum threshold.
+`gcovr`. CI runs all three checks on Linux/GCC with Ruby 3.4 and repeats
+`c:lint` with Ruby 4.1 to catch changes in Ruby's C++ headers. You can also run
+`c:lint` locally on macOS. Native coverage is report-only with no minimum threshold.
 
 Each native quality task removes the installed extension and the current Ruby's
 build directory and platform staging directory before rebuilding. A failed
