@@ -24,9 +24,9 @@ static VALUE method_ext_test(VALUE self) {
 // Bind methods for example module
 void init_baz_module(void) {
   baz_module = rb_define_module("Baz");
-  // RUBY_METHOD_FUNC adapts the callback to Ruby's generic function type; the
-  // final zero declares that the Ruby method accepts no explicit arguments.
-  rb_define_singleton_method(baz_module, "ext_test", RUBY_METHOD_FUNC(method_ext_test), 0);
+  // Pass the callback directly so Ruby's C++ headers can check its signature.
+  // The final zero counts explicit arguments, excluding the receiver.
+  rb_define_singleton_method(baz_module, "ext_test", method_ext_test, 0);
 
   // Builds Ruby class Baz::Vector (function definition in baz_vector_ruby.cpp)
   init_baz_vector(baz_module);

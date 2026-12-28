@@ -4,6 +4,8 @@ Notable changes to this project will be documented in this file.
 
 ## Unreleased
 
+- Support Ruby 4.1 by initializing the vector's typed-data descriptor by name
+  and registering C++ methods with their exact callback signatures.
 - Make UBSan findings fatal, remove stale installed extensions before native
   quality rebuilds, and add `c:release` for an explicit clean release transition.
 - Use a stable hypotenuse calculation for vector magnitude to avoid unnecessary

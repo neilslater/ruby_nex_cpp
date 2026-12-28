@@ -31,14 +31,17 @@ static size_t bvector_size(const void *pointer) {
 
 // This descriptor tells Ruby how to identify, mark, free, and measure the
 // native object. BVector holds no Ruby VALUEs, so it needs no mark callback.
-static const rb_data_type_t bvector_type = {
-  "Baz::Vector",
-  {nullptr, bvector_free, bvector_size, nullptr, {nullptr}},
-  nullptr,
-  nullptr,
+// Start with zeroed fields and assign by name so new Ruby callbacks default
+// to null even when the descriptor layout changes.
+static const rb_data_type_t bvector_type = [] {
+  rb_data_type_t type{};
+  type.wrap_struct_name = "Baz::Vector";
+  type.function.dfree = bvector_free;
+  type.function.dsize = bvector_size;
   // The destructor is safe to run immediately when Ruby finds the object dead.
-  RUBY_TYPED_FREE_IMMEDIATELY
-};
+  type.flags = RUBY_TYPED_FREE_IMMEDIATELY;
+  return type;
+}();
 
 // Ruby invokes this allocator before initialize. TypedData_Make_Struct creates
 // the Ruby wrapper and reserves BVector-sized native storage owned by Ruby.
@@ -102,7 +105,7 @@ void init_baz_vector(VALUE parent_module) {
   baz_vector_class = rb_define_class_under(parent_module, "Vector", rb_cObject);
   rb_define_alloc_func(baz_vector_class, bvector_alloc);
   // The final number in each call is the method's explicit Ruby argument count.
-  rb_define_method(baz_vector_class, "initialize", RUBY_METHOD_FUNC(baz_vector_initialize), 2);
-  rb_define_method(baz_vector_class, "initialize_copy", RUBY_METHOD_FUNC(baz_vector_initialize_copy), 1);
-  rb_define_method(baz_vector_class, "magnitude", RUBY_METHOD_FUNC(baz_vector_magnitude), 0);
+  rb_define_method(baz_vector_class, "initialize", baz_vector_initialize, 2);
+  rb_define_method(baz_vector_class, "initialize_copy", baz_vector_initialize_copy, 1);
+  rb_define_method(baz_vector_class, "magnitude", baz_vector_magnitude, 0);
 }
